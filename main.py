@@ -1,9 +1,10 @@
-import mysql.connector
-import pandas as pd
 import os
-from matplotlib import pyplot as plt
-import numpy as np
+
+import mysql.connector
 import neurokit2 as nk
+import numpy as np
+import pandas as pd
+from matplotlib import pyplot as plt
 from scipy.signal import butter, filtfilt, iirnotch
 
 
@@ -143,7 +144,44 @@ def butter_bandpass_filter(signal, lowcut=5, highcut=40, fs=200, order=2):
     return filtered_signal
 
 
+def create_fft_plot(freqs=200):
+    plt.figure(figsize=(12, 6))
+    table_names = [
+        "ECG_samples_AD_arm_no_move",
+        "ECG_samples_AD_arm_in_move",
+        "ECG_samples_AD_chest_in_move",
+        "ECG_samples_AD_chest_no_move",
+    ]
+    fig, axes = plt.subplots(2, 2, figsize=(12, 8))
+    axes = axes.flatten()
+
+    for i, table in enumerate(table_names):
+        print(f"\nProcessing dataset: {table}")
+        data = load_from_db(db_config, table)
+        data["value"] = pd.to_numeric(data["value"], errors="coerce")
+        data = data.dropna(subset=["value"])
+        ecg_values = data["value"].to_numpy()
+
+        freqs, magnitude = compute_fft(ecg_values, 200, plot=False)
+
+        axes[i].plot(freqs, magnitude, color="royalblue")
+        axes[i].set_title(f"{table}")
+        axes[i].set_xlabel("Frequency (Hz)")
+        axes[i].set_ylabel("Amplitude")
+        axes[i].grid(True)
+
+    # Hide any unused subplots if table count < 4
+    for j in range(len(table_names), len(axes)):
+        axes[j].axis("off")
+
+    fig.suptitle("Wyniki analizy częstotliwości EKG", fontsize=14)
+    fig.tight_layout(rect=[0, 0, 1, 0.96])
+    plt.show()
+
+
 if __name__ == "__main__":
+    print("Starting main.py")
+
     db_config = {
         "host": "127.0.0.1",
         "user": "user",
@@ -159,7 +197,7 @@ if __name__ == "__main__":
     ecg_values = data["value"].to_numpy()
     time_ms = data["time_ms"].to_numpy()
     time_s = time_ms / 1000.0
-
+    create_fft_plot()
     freqs, mag = compute_fft(ecg_values, 200)
 
     filtered_ecg = butter_bandpass_filter(
